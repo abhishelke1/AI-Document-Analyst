@@ -6,7 +6,7 @@ An intelligent document analysis application that allows you to upload PDF docum
 
 - **📄 PDF Upload**: Easily upload any PDF document for analysis
 - **🔍 RAG Pipeline**: Uses LangChain and ChromaDB to intelligently index and retrieve relevant information
-- **🤖 AI-Powered**: Utilizes OpenRouter's GPT-4o-mini for fast and intelligent responses
+- **🤖 AI-Powered**: Sends the question and retrieved passages to Llama 3 via Hugging Face for an answer
 - **💬 Interactive Chat**: Clean and modern chat interface built with Streamlit
 - **🚀 Local Embeddings**: Uses HuggingFace's sentence-transformers for fast, local text embeddings
 - **💾 Vector Storage**: ChromaDB for efficient similarity search
@@ -17,7 +17,7 @@ Before you begin, ensure you have the following installed:
 
 - **Python 3.10 or higher** ([Download Python](https://www.python.org/downloads/))
 - **pip** (Python package manager, comes with Python)
-- **OpenRouter API Key** (for LLM access)
+- **Hugging Face access token** with permission to use inference and access to the [configured Llama 3 model](https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct)
 
 ## 🛠️ Installation
 
@@ -27,8 +27,8 @@ Follow these steps to set up the project on your local machine:
 
 ```bash
 # If using Git
-git clone <your-repository-url>
-cd "AI Project"
+git clone https://github.com/abhishelke1/AI-Document-Analyst.git
+cd AI-Document-Analyst
 
 # Or download and extract the ZIP file, then navigate to the folder
 ```
@@ -59,36 +59,20 @@ This will install:
 - `streamlit` - Web application framework
 - `langchain` - LLM orchestration framework
 - `langchain-community` - Community integrations
-- `langchain-openai` - OpenAI/OpenRouter integration
 - `langchain-huggingface` - HuggingFace embeddings
 - `chromadb` - Vector database
 - `pypdf` - PDF processing
 - `sentence-transformers` - Text embedding models
 
-### Step 4: Configure API Key
+### Step 4: Configure Hugging Face
 
-The application requires an OpenRouter API key to function. You have two options:
+Create a token in [Hugging Face settings](https://huggingface.co/settings/tokens). In the project root, create a folder named `.streamlit` and save this line in `.streamlit/secrets.toml`. Replace the placeholder with your own token.
 
-#### Option A: Using Secrets File (Recommended)
-
-1. The `.streamlit/secrets.toml` file should already exist with the API key
-2. If not, create the `.streamlit` directory and `secrets.toml` file:
-
-```bash
-# Windows
-mkdir .streamlit
-echo OPENROUTER_API_KEY = "your-api-key-here" > .streamlit\secrets.toml
-
-# macOS/Linux
-mkdir -p .streamlit
-echo 'OPENROUTER_API_KEY = "your-api-key-here"' > .streamlit/secrets.toml
+```toml
+HUGGINGFACEHUB_API_TOKEN = "your-token-here"
 ```
 
-#### Option B: Get Your Own API Key
-
-1. Visit [OpenRouter](https://openrouter.ai/) and sign up
-2. Generate an API key from your dashboard
-3. Replace the key in `.streamlit/secrets.toml`
+Git ignores this local file. Restart Streamlit after creating it. PDF indexing runs locally, so successful indexing alone does not verify the token. Ask a question about a sample PDF to check inference. Use a document you can share with the hosted model.
 
 ## 🚀 How to Run
 
@@ -110,7 +94,7 @@ python -m streamlit run app.py
 
 - The application will automatically open in your default web browser
 - If it doesn't open automatically, navigate to: `http://localhost:8501`
-- You should see the "🤖 AI Document Analyst" interface
+- You should see the "🤗 AI Document Analyst" interface
 
 ## 📖 How to Use
 
@@ -144,9 +128,9 @@ python -m streamlit run app.py
 ## 📁 Project Structure
 
 ```
-AI Project/
+AI-Document-Analyst/
 ├── .streamlit/
-│   └── secrets.toml          # API key configuration
+│   └── secrets.toml          # Local Hugging Face token (ignored by Git)
 ├── app.py                    # Main application file
 ├── requirements.txt          # Python dependencies
 ├── README.md                 # This file
@@ -159,7 +143,7 @@ AI Project/
 |-----------|-----------|
 | **Frontend Framework** | Streamlit |
 | **LLM Orchestration** | LangChain |
-| **Language Model** | OpenAI GPT-4o-mini (via OpenRouter) |
+| **Language Model** | Llama 3 8B Instruct via Hugging Face |
 | **Embeddings** | HuggingFace `all-MiniLM-L6-v2` (local) |
 | **Vector Store** | ChromaDB |
 | **PDF Processing** | PyPDF |
@@ -169,20 +153,21 @@ AI Project/
 
 ### Customizing the LLM
 
-You can modify the LLM settings in `app.py` (lines 104-109):
+The `HuggingFaceEndpoint` in `app.py` uses these settings. Check that the selected model is available through your inference provider before changing it.
 
 ```python
-llm = ChatOpenAI(
-    openai_api_key=api_key,
-    openai_api_base="https://openrouter.ai/api/v1",
-    model_name="openai/gpt-4o-mini",  # Change model here
-    temperature=0.3                     # Adjust creativity (0.0-1.0)
+repo_id = "meta-llama/Meta-Llama-3-8B-Instruct"
+llm = HuggingFaceEndpoint(
+    repo_id=repo_id,
+    max_new_tokens=512,
+    temperature=0.3,
+    huggingfacehub_api_token=hf_token,
 )
 ```
 
 ### Adjusting Chunk Size
 
-Modify document chunking in `app.py` (line 63):
+Modify document chunking in `app.py`:
 
 ```python
 text_splitter = RecursiveCharacterTextSplitter(
@@ -193,7 +178,7 @@ text_splitter = RecursiveCharacterTextSplitter(
 
 ### Changing Retrieval Settings
 
-Adjust how many relevant chunks to retrieve in `app.py` (line 112):
+Adjust how many relevant chunks to retrieve in `app.py`:
 
 ```python
 retriever = st.session_state.vector_db.as_retriever(
@@ -219,10 +204,9 @@ python -m pip install -r requirements.txt --upgrade
 
 ### Issue: Application starts but no response from AI
 
-**Solution**: Check your API key:
-1. Verify the key in `.streamlit/secrets.toml` is correct
-2. Ensure you have credits in your OpenRouter account
-3. Check the terminal for error messages
+1. If the app reports a missing token, check the spelling of `HUGGINGFACEHUB_API_TOKEN` in `.streamlit/secrets.toml` and restart Streamlit from the repository root.
+2. For authorization errors, confirm that your token allows inference and your account has access to the model.
+3. If the provider cannot serve the model, check the configured `repo_id` and provider availability.
 
 ### Issue: PDF processing fails
 
@@ -249,7 +233,7 @@ streamlit run app.py --server.port 8502
 ## 🔒 Security Notes
 
 - **API Keys**: Never commit your API keys to version control
-- The `.streamlit/secrets.toml` file should be added to `.gitignore`
+- The repository excludes `.streamlit/secrets.toml` through `.gitignore`
 - For production deployment, use environment variables or secure secret management
 
 ## 🤝 Contributing
